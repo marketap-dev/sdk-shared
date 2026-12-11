@@ -33,7 +33,11 @@ jobs:
           set -euo pipefail
           ANDROID=$(sed -nE "s/.*marketap-android-sdk:([^'\"]+).*/\1/p" "$GRADLE")
           IOS=$(sed -nE "s/.*MarketapSDK['\"], *['\"]([^'\"]+).*/\1/p" "$PODSPEC")
+          [ -n "$IOS" ] || IOS=$(sed -nE "s/^ *MARKETAP_IOS_SDK_VERSION *= *['\"]([^'\"]+).*/\1/p" "$PODSPEC")
+          [ -n "$IOS" ] || { echo "::error::$PODSPEC 에서 MarketapSDK 버전을 찾지 못했습니다"; exit 1; }
           [ "$(curl -fsS "https://jitpack.io/api/builds/com.github.marketap-dev/marketap-android-sdk/$ANDROID" | jq -r .status)" = ok ] ||
             { echo "::error::Android $ANDROID 이 JitPack 에 없습니다. Android 를 먼저 릴리즈하세요"; exit 1; }
+          # CocoaPods trunk 가 2026-12-02 부터 읽기 전용이라 1.7.0 이후는 GitHub 태그(SPM)로만 배포된다.
           curl -fsS -o /dev/null "https://trunk.cocoapods.org/api/v1/pods/MarketapSDK/versions/$IOS" ||
-            { echo "::error::iOS $IOS 이 CocoaPods 에 없습니다. iOS 를 먼저 릴리즈하세요"; exit 1; }
+            [ -n "$(git ls-remote --tags https://github.com/marketap-dev/marketap-ios-sdk.git "refs/tags/$IOS")" ] ||
+            { echo "::error::iOS $IOS 이 CocoaPods 와 GitHub 태그에 없습니다. iOS 를 먼저 릴리즈하세요"; exit 1; }
